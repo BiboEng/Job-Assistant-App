@@ -25,7 +25,7 @@ export const BUSINESS = {
   // Recommended (Ontario requires a telephone number for internet agreements).
   phone: "",
   // Where customers reach you — refunds, privacy requests, support.
-  contactEmail: "bibo2.muamar@gmail.com",
+  contactEmail: "Jobuddy34@gmail.com",
   // The date the current versions of the legal documents take effect.
   effectiveDate: "2026-09-30",
 };
