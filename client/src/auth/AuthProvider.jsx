@@ -75,7 +75,7 @@ function friendlyAuthError(err) {
 }
 
 // Where to send the user after an OAuth round-trip. Router state doesn't
-// survive a full-page redirect to Google/GitHub and back, so the deep-link
+// survive a full-page redirect to Google and back, so the deep-link
 // destination rides in sessionStorage instead (same tab, so it's still there).
 const RETURN_TO_KEY = "mockInterview:authReturnTo";
 
@@ -90,7 +90,7 @@ export function takeAuthReturnTo() {
   }
 }
 
-const PROVIDER_LABELS = { google: "Google", github: "GitHub" };
+const PROVIDER_LABELS = { google: "Google" };
 
 function notConfigured() {
   return new Error(
@@ -189,7 +189,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   /**
-   * Google / GitHub. Leaves the page: the browser goes to the provider, then
+   * Google. Leaves the page: the browser goes to the provider, then
    * to Supabase, then back to /sign-in with the session in the URL, which
    * `detectSessionInUrl` picks up. After that first time the session persists
    * like any other, so the user isn't asked again on this browser.
@@ -214,6 +214,10 @@ export function AuthProvider({ children }) {
       options: {
         redirectTo: `${window.location.origin}/sign-in`,
         skipBrowserRedirect: true,
+        // Always show Google's account chooser. Without it Google silently
+        // reuses whichever account the browser is signed into (or asks for an
+        // email to be typed), so the user never gets to tap the one they want.
+        ...(provider === "google" ? { queryParams: { prompt: "select_account" } } : {}),
       },
     });
     if (error || !data?.url) {

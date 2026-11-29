@@ -13,7 +13,7 @@ import styles from "./AccountMenu.module.css";
  * unavailable (no Supabase, or the migration hasn't been applied) it isn't
  * rendered at all.
  *
- * The avatar is the provider's picture (Google, GitHub) when there is one, and
+ * The avatar is the provider's picture (Google) when there is one, and
  * an initial otherwise — email/password accounts have no picture to show.
  *
  * Disabled wholesale during a live interview, for the same reason the nav is:

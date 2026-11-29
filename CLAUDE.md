@@ -480,9 +480,9 @@ React 19 / Node 22, so it's pinned to 7.x). `App.jsx` is the whole route table;
 
 ## Authentication
 
-Supabase Auth: email + password (with sign-up on the same page), plus **Google
-and GitHub** OAuth. The page leads with "Continue with Google" (the primary
-button), then GitHub as a secondary one; the email form is folded behind
+Supabase Auth: email + password (with sign-up on the same page), plus **Google**
+OAuth (GitHub was removed). The page leads with "Continue with Google" (the
+primary button); the email form is folded behind
 "Continue with email" (local `emailOpen` state, purely visual) unless the
 visitor arrived on `?mode=sign-up` / `?mode=forgot`, or switches mode.
 
@@ -494,14 +494,15 @@ visitor arrived on `?mode=sign-up` / `?mode=forgot`, or switches mode.
   `detectSessionInUrl` stores the session and the normal `user` → `<Navigate>`
   path takes over. Router state doesn't survive the round-trip, so the deep-link
   destination rides in sessionStorage (`mockInterview:authReturnTo`,
-  `takeAuthReturnTo`). A provider-side failure comes back as
+  `takeAuthReturnTo`). Google is sent `prompt=select_account` so it always
+  shows its account chooser rather than silently reusing the browser's
+  current account. A provider-side failure comes back as
   `error_description` in the hash/query; `SignInScreen` shows it once and strips
   it from the URL.
-- **OAuth config lives outside the code.** Each provider needs, in its own
-  console, the callback `https://<project-ref>.supabase.co/auth/v1/callback`
-  (Google Cloud → Credentials → OAuth client → Authorized redirect URIs;
-  GitHub → Settings → Developer settings → OAuth Apps → Authorization callback
-  URL), and in Supabase → Authentication → Sign In / Providers the real
+- **OAuth config lives outside the code.** Google needs, in its console, the
+  callback `https://<project-ref>.supabase.co/auth/v1/callback`
+  (Google Cloud → Credentials → OAuth client → Authorized redirect URIs), and
+  in Supabase → Authentication → Sign In / Providers the real
   **Client ID** + secret. The app origin's `/sign-in` must be in Supabase's
   Redirect URLs, as for email confirmation.
 - Once signed in by any method the session persists like any other — no

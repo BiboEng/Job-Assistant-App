@@ -143,7 +143,7 @@ export function privacyDocument(b = BUSINESS) {
         blocks: [
           {
             list: [
-              "Account: your email address and password (stored hashed by our sign-in provider), or the name, email and profile picture your Google or GitHub account shares when you sign in with it.",
+              "Account: your email address and password (stored hashed by our sign-in provider), or the name, email and profile picture your Google account shares when you sign in with it.",
               "What you put in: job descriptions, interview answers (typed, or transcribed from speech), resume text, Resume Builder messages and documents, Application Tracker entries, and — if you choose to take it — career survey answers.",
               "What the app produces for you: interview questions, scores and feedback, job match scores, resume drafts.",
               "Speak mode measurements: for each spoken answer, five numbers (speaking pace, pause count and total pause time, speaking time, and the share of time you faced the camera). Your camera and microphone are never recorded or uploaded; these numbers are measured in your browser.",

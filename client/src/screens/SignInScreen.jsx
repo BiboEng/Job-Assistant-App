@@ -16,19 +16,16 @@ import styles from "./SignInScreen.module.css";
  * AuthProvider's `user` becomes non-null and this screen renders a <Navigate>.
  * That one path covers a normal sign-in, a sign-up on a project without email
  * confirmation, the return leg of a confirmation link, and a visitor who was
- * already signed in, and the return leg of a Google / GitHub redirect.
+ * already signed in, and the return leg of a Google redirect.
  *
- * Google and GitHub go through Supabase OAuth. They leave the page, so the
+ * Google goes through Supabase OAuth. It leaves the page, so the
  * deep-link destination is stashed in sessionStorage (takeAuthReturnTo) and
  * a provider-side failure comes back as `error_description` in the URL.
  */
 
 const MIN_PASSWORD = 8;
 
-const PROVIDERS = [
-  { id: "google", label: "Google" },
-  { id: "github", label: "GitHub" },
-];
+const PROVIDERS = [{ id: "google", label: "Google" }];
 
 /**
  * An OAuth failure comes back on the redirect URL — in the hash (implicit
@@ -105,7 +102,7 @@ export default function SignInScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(INITIAL_OAUTH_ERROR);
   const [pendingProvider, setPendingProvider] = useState(null);
-  // Read once at mount: set just before leaving for Google/GitHub.
+  // Read once at mount: set just before leaving for Google.
   const [storedReturnTo] = useState(takeAuthReturnTo);
   const [notice, setNotice] = useState("");
   // Google is the headline way in, so the email form starts folded away behind
@@ -310,8 +307,7 @@ export default function SignInScreen() {
           )}
 
           {/* A password reset is about an email/password account, so the OAuth
-              buttons would only be a distraction here. Google leads; GitHub
-              is the quieter alternative under it. */}
+              buttons would only be a distraction here. */}
           {!isForgot && (
             <div className={styles.providers}>
               {PROVIDERS.map((p, i) => (
@@ -534,8 +530,7 @@ export default function SignInScreen() {
 
 /**
  * Provider marks. Google's "G" keeps its four brand colours (its sign-in
- * guidelines require the unaltered mark); GitHub's is monochrome and follows
- * the text colour, so it works in both themes.
+ * guidelines require the unaltered mark).
  */
 function ProviderLogo({ provider }) {
   if (provider === "google") {
@@ -560,9 +555,5 @@ function ProviderLogo({ provider }) {
       </svg>
     );
   }
-  return (
-    <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor">
-      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
-    </svg>
-  );
+  return null;
 }
