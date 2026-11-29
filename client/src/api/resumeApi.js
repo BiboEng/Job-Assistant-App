@@ -22,3 +22,19 @@ export function chatResume({ messages, resume, signal }) {
     signal,
   });
 }
+
+/**
+ * POST /api/resume/import — the user's existing resume (plain text, pasted or
+ * extracted from a PDF in the browser) rebuilt as a builder document.
+ *
+ * @param {{ resumeText: string, signal?: AbortSignal }} payload
+ * @returns {Promise<{ reply: string, resume: object }>}
+ */
+export function importResume({ resumeText, signal }) {
+  return request("/resume/import", {
+    method: "POST",
+    body: JSON.stringify({ resumeText }),
+    timeoutMs: RESUME_REQUEST_TIMEOUT_MS,
+    signal,
+  });
+}

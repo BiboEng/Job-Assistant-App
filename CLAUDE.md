@@ -1101,6 +1101,17 @@ current value; one it sends — even as `[]` / `""` — replaces it.
 - Entry `id`s round-trip through the model and the normalizer so React keys and
   in-progress edits survive an AI rewrite.
 
+**Import an existing resume.** "Import resume" (under the composer, and
+the first starter suggestion) turns the composer into a paste box with an
+"Upload PDF" button (PDF/.txt read in the browser by `parseResume.js`; only
+the text is sent). `POST /api/resume/import { resumeText }` → `{ reply,
+resume }`: one model call (`resumeImportSystemPrompt`, a reformat that keeps
+every fact as written), counted as one Resume Builder message, refunded if it
+fails or finds no resume (422). The result **replaces** the document through
+`setResume(…, "the import")`, so Undo brings the old one back; from then on
+the chat edits it as usual. Errors stay inside the import box, which keeps the
+pasted text.
+
 **Autosave.** The document and the chat are mirrored to sessionStorage
 (`RESUME_DRAFT_KEY`) on every change and restored on mount (`coerceResume`
 shape-checks what comes back). It used to be component state only, guarded by
@@ -2000,6 +2011,22 @@ Other guards already in place:
   truth; the row is a cache of it, rebuilt on every webhook. Today's quota
   counters live in `<DATA_DIR>/usage.json`, and the plan cache is in memory —
   both single-process, like the rest.
+
+## Nonsense input
+
+`server/src/textQuality.js` (`looksLikeNonsense`, pure, tested) catches
+keyboard mashing, symbol-only text, one word repeated and, with
+`{ fillers: true }`, a bare "idk" / "test" / "lol". It runs **before any model
+call or quota**: on the job description at `/interview/start`, on answers
+(400 "That doesn't look like an answer…"; the client puts the text back in the
+composer), on the newest Resume Builder chat message (no fillers there: "hi"
+is fine) and on imported resume text. A timed-out answer can't be refused, so
+nonsense there is recorded as no answer. Behind it, the interviewer prompt may
+return `[[NOT_AN_ANSWER]]` (off-topic, a joke) or `[[NOT_A_JOB_DESCRIPTION]]`
+instead of a question; the controller rolls the answer back and returns the
+same 400 (the first-question case refunds the interview). The final answer
+gets only the heuristic, since no model call follows it. Keep the heuristic
+conservative: a real answer refused is worse than junk let through.
 
 ## Conventions
 

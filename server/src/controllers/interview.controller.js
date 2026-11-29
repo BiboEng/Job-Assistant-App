@@ -24,6 +24,17 @@ import { assertOwner } from "../middleware/auth.js";
 import { denyFeature, takeQuota } from "../middleware/plan.js";
 import { normalizeRubric } from "../rubric.js";
 import { checkInterviewSetup } from "../plans.js";
+import { looksLikeNonsense } from "../textQuality.js";
+
+/** Shown when the pre-check or the interviewer decides a reply isn't an answer. */
+export const NOT_AN_ANSWER_ERROR =
+  "That doesn't look like an answer to the question. Give it a real try, or press Skip to move on.";
+export const NOT_A_JD_ERROR =
+  "That doesn't look like a job description. Paste the posting for the role you're practicing for.";
+
+/** The interviewer's codes for "this isn't real input" (see interviewerSystemPrompt). */
+const hasCode = (text, name) =>
+  typeof text === "string" && text.toUpperCase().includes(`[[${name}]]`);
 
 /**
  * POST /api/interview/start
@@ -47,6 +58,10 @@ export async function startInterview(req, res, next) {
       return res.status(400).json({
         error: `That job description is too long. Trim it to ${config.maxJobDescriptionLength.toLocaleString("en-US")} characters or fewer.`,
       });
+    }
+
+    if (looksLikeNonsense(jd, { fillers: true })) {
+      return res.status(400).json({ error: NOT_A_JD_ERROR });
     }
 
     if (focus != null && !config.interviewFocuses.includes(focus)) {
@@ -87,6 +102,12 @@ export async function startInterview(req, res, next) {
       // No first question, no interview — don't count it against today's.
       hold.refund();
       throw err;
+    }
+    // The model judged the "job description" to be nonsense or something else
+    // entirely. No interview happened, so it costs none of today's.
+    if (hasCode(question, "NOT_A_JOB_DESCRIPTION") || hasCode(question, "NOT_AN_ANSWER")) {
+      hold.refund();
+      return res.status(400).json({ error: NOT_A_JD_ERROR });
     }
     const timeLimitSeconds = estimateAnswerSeconds(question);
     recordQuestion(session, question, timeLimitSeconds);
@@ -201,6 +222,15 @@ export async function submitAnswer(req, res, next) {
       });
     }
 
+    // Keyboard mashing, "idk", "test test test": refused before any model
+    // call. A timed-out submit can't be refused (the clock has run out), so
+    // nonsense there is recorded as no answer, the same as a skip.
+    let answerText = answer.trim();
+    if (looksLikeNonsense(answerText, { fillers: true })) {
+      if (!timedOut) return res.status(400).json({ error: NOT_AN_ANSWER_ERROR });
+      answerText = "";
+    }
+
     if (!beginProcessing(session)) {
       return res
         .status(409)
@@ -209,7 +239,8 @@ export async function submitAnswer(req, res, next) {
 
     // Only the path that took the lock releases it — see the finally below.
     try {
-      recordAnswer(session, answer.trim(), normalizeDelivery(delivery, session));
+      const measured = normalizeDelivery(delivery, session);
+      recordAnswer(session, answerText, measured);
 
       // Was that the final answer?
       if (session.askedCount >= session.totalQuestions) {
@@ -226,6 +257,30 @@ export async function submitAnswer(req, res, next) {
         rollbackAnswer(session);
         throw err;
       }
+
+      // The interviewer judged the reply not to be an attempt at an answer
+      // (off-topic, a joke, nonsense the pre-check missed). Undo it so the
+      // same question stands. A timed-out submit has to move on regardless,
+      // so there the code means "record it as no answer" and ask again.
+      if (hasCode(question, "NOT_AN_ANSWER")) {
+        rollbackAnswer(session);
+        if (!timedOut) return res.status(400).json({ error: NOT_AN_ANSWER_ERROR });
+        recordAnswer(session, "", measured);
+        try {
+          question = await chatCompletion(session.messages);
+        } catch (err) {
+          rollbackAnswer(session);
+          throw err;
+        }
+        if (hasCode(question, "NOT_AN_ANSWER")) {
+          rollbackAnswer(session);
+          const err = new Error("The interviewer couldn't continue. Please try again.");
+          err.status = 502;
+          err.expose = true;
+          throw err;
+        }
+      }
+
       recordQuestion(session, question, estimateAnswerSeconds(question));
 
       return res.status(200).json(progressResponse(session));

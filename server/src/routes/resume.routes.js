@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { chatResume } from "../controllers/resume.controller.js";
+import { chatResume, importResume } from "../controllers/resume.controller.js";
 
 export const resumeRouter = Router();
 
 resumeRouter.post("/chat", chatResume);
+resumeRouter.post("/import", importResume);

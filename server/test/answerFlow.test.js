@@ -155,3 +155,27 @@ test("each owner has their own daily model-call allowance", async () => {
     config.limits.modelCallsPerUserPerDay = saved;
   }
 });
+
+test("a nonsense answer is refused before any model call, and the question stands", async () => {
+  const s = createSession(JD, OWNER, { totalQuestions: 3 });
+  recordQuestion(s, "Q1?", 60);
+  const before = JSON.stringify(s.messages);
+  const { res, error } = await answer(s, { answer: "asdfghjkl", questionNumber: 1 });
+  assert.equal(error, null);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error, /doesn't look like an answer/);
+  assert.equal(JSON.stringify(s.messages), before);
+  assert.equal(s.qaPairs[0].answer, null);
+  assert.equal(s.processing, false);
+});
+
+test("a timed-out nonsense answer is recorded as no answer", async () => {
+  const s = createSession(JD, OWNER, { totalQuestions: 2 });
+  recordQuestion(s, "Q1?", 60);
+  recordAnswer(s, "My first answer.");
+  recordQuestion(s, "Q2?", 60);
+  const { res } = await answer(s, { answer: "idk", questionNumber: 2, timedOut: true });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.done, true);
+  assert.equal(s.qaPairs[1].answer, "");
+});

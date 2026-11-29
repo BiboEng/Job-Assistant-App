@@ -10,7 +10,8 @@ import ResumePreview from "../components/ResumePreview.jsx";
 import Icon from "../components/Icon.jsx";
 import Toast from "../components/Toast.jsx";
 import SegmentedControl from "../components/SegmentedControl.jsx";
-import { chatResume } from "../api/resumeApi.js";
+import { chatResume, importResume } from "../api/resumeApi.js";
+import { extractResumeText } from "../utils/parseResume.js";
 import { isPlanError } from "../billing/planErrors.js";
 import { remainingLabel } from "../billing/usePlan.js";
 import { coerceResume, emptyResume, isResumeEmpty } from "../utils/resumeModel.js";
@@ -20,7 +21,13 @@ import {
   defaultPaper,
   exportResume,
 } from "../utils/resumeExport.js";
-import { nextId, RESUME_DRAFT_KEY, RESUME_MAX_HISTORY_MESSAGES } from "../constants.js";
+import {
+  MAX_RESUME_LENGTH,
+  MIN_RESUME_LENGTH,
+  nextId,
+  RESUME_DRAFT_KEY,
+  RESUME_MAX_HISTORY_MESSAGES,
+} from "../constants.js";
 import styles from "./ResumeBuilderScreen.module.css";
 
 /**
@@ -87,7 +94,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 const GREETING =
-  "Tell me about your most recent role, or paste in what you already have. " +
+  "Tell me about your most recent role, or use Import resume below to bring in the one you already have. " +
   "You can also edit the page on the right directly — I'll pick up your changes.";
 
 const MESSAGE_ROLES = new Set(["user", "assistant", "note"]);
@@ -406,6 +413,65 @@ export default function ResumeBuilderScreen({
       runTurn([...messagesRef.current, userMsg]);
     },
     [runTurn]
+  );
+
+  /**
+   * Import an existing resume, pasted ({ text }) or from a file ({ file },
+   * read in the browser; only the text is sent). The result replaces the
+   * document through `setResume`, so Undo brings the old one back, and the
+   * chat carries on from it. Uses the same busy lock, Stop and stale-run guard
+   * as a chat turn. Resolves null on success, or { error, plan } for the
+   * import box to show (it keeps the pasted text, so nothing is lost).
+   */
+  const handleImport = useCallback(
+    async ({ text, file }) => {
+      if (busyRef.current) return { error: "" };
+      setError("");
+      setErrorIsPlan(false);
+      setBusyBoth(true);
+      const runId = ++runIdRef.current;
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        let resumeText = text ?? "";
+        if (file) resumeText = await extractResumeText(file);
+        resumeText = resumeText.trim();
+        if (runIdRef.current !== runId) return { error: "" };
+        if (resumeText.length < MIN_RESUME_LENGTH) {
+          throw new Error("We couldn't find enough text in that to be a resume.");
+        }
+        resumeText = resumeText.slice(0, MAX_RESUME_LENGTH);
+
+        const data = await importResume({ resumeText, signal: controller.signal });
+        if (runIdRef.current !== runId) return { error: "" };
+
+        setResume(data.resume, "the import");
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: nextId(),
+            role: "note",
+            text: file ? `Imported ${file.name}.` : "Imported your pasted resume.",
+          },
+          { id: nextId(), role: "assistant", text: data.reply },
+        ]);
+        if (stacked) setPane("resume");
+        onUsageChange?.();
+        setBusyBoth(false);
+        return null;
+      } catch (err) {
+        if (runIdRef.current !== runId || err?.aborted) return { error: "" };
+        setBusyBoth(false);
+        const plan = isPlanError(err);
+        if (plan) onUsageChange?.();
+        return {
+          error: err.message || "Your resume couldn't be imported. Please try again.",
+          plan,
+        };
+      }
+    },
+    [setResume, onUsageChange, stacked]
   );
 
   /** Re-send the transcript as it stands — no second copy of the message. */
@@ -756,6 +822,7 @@ export default function ResumeBuilderScreen({
         onRetry={errorIsPlan ? undefined : retry}
         onOpenPlans={errorIsPlan ? onOpenPlans : undefined}
         allowance={remainingLabel(usage, "resumeMessages", "AI messages")}
+        onImport={handleImport}
       />
     </section>
   );

@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
-import { RESUME_MAX_MESSAGE_LENGTH } from "../constants.js";
+import {
+  MAX_RESUME_LENGTH,
+  MIN_RESUME_LENGTH,
+  RESUME_MAX_MESSAGE_LENGTH,
+} from "../constants.js";
 import styles from "./ResumeChatPanel.module.css";
+
+// Opens the import box instead of sending a message.
+const IMPORT_SUGGESTION = "Paste my existing resume and reformat it";
 
 const SUGGESTIONS = [
   "I'm a frontend developer with 4 years' experience — help me start",
@@ -28,8 +35,62 @@ export default function ResumeChatPanel({
   onOpenPlans,
   // "18 of 20 AI messages left today", or "" when unlimited.
   allowance = "",
+  // Import an existing resume: ({ text } | { file }) => Promise<null |
+  // { error, plan? }>. null = imported (the box closes), else what went wrong.
+  onImport,
 }) {
   const [draft, setDraft] = useState("");
+  // "Import resume" mode: the composer becomes a paste box.
+  const [importOpen, setImportOpen] = useState(false);
+  const [pasted, setPasted] = useState("");
+  const [importError, setImportError] = useState(null);
+  const fileRef = useRef(null);
+  const pasteRef = useRef(null);
+
+  useEffect(() => {
+    if (importOpen) pasteRef.current?.focus();
+  }, [importOpen]);
+
+  function openImport() {
+    if (busy) return;
+    setImportError(null);
+    setImportOpen(true);
+  }
+
+  function closeImport() {
+    setImportOpen(false);
+    setImportError(null);
+  }
+
+  async function runImport(source) {
+    setImportError(null);
+    const outcome = await onImport(source);
+    if (outcome == null) {
+      setPasted("");
+      setImportOpen(false);
+    } else if (outcome.error) {
+      setImportError(outcome);
+    }
+  }
+
+  function submitPaste(e) {
+    e?.preventDefault();
+    if (busy) return;
+    const text = pasted.trim();
+    if (text.length < MIN_RESUME_LENGTH) {
+      setImportError({
+        error: `That's too short to be a resume. Paste at least ${MIN_RESUME_LENGTH} characters.`,
+      });
+      return;
+    }
+    runImport({ text });
+  }
+
+  function handleFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so the same file can be picked again after an error
+    if (file && !busy) runImport({ file });
+  }
   const listRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -62,6 +123,10 @@ export default function ResumeChatPanel({
 
   function useSuggestion(text) {
     if (busy) return;
+    if (text === IMPORT_SUGGESTION) {
+      openImport();
+      return;
+    }
     onSend(text);
   }
 
@@ -103,7 +168,7 @@ export default function ResumeChatPanel({
           </div>
         )}
 
-        {showSuggestions && !busy && (
+        {showSuggestions && !busy && !importOpen && (
           <div className={styles.suggestions}>
             <p className={styles.suggestionLabel}>Try one of these</p>
             {SUGGESTIONS.map((s) => (
@@ -113,7 +178,7 @@ export default function ResumeChatPanel({
                 className={styles.suggestion}
                 onClick={() => useSuggestion(s)}
               >
-                <Icon name="sparkles" />
+                <Icon name={s === IMPORT_SUGGESTION ? "fileText" : "sparkles"} />
                 <span>{s}</span>
               </button>
             ))}
@@ -142,6 +207,76 @@ export default function ResumeChatPanel({
         </div>
       )}
 
+      {importOpen ? (
+        <form className={styles.composer} onSubmit={submitPaste}>
+          <div className={styles.importHead}>
+            <label className={styles.importLabel} htmlFor="resume-import-input">
+              Paste your resume
+            </label>
+            <button type="button" className="link-btn" onClick={closeImport} disabled={busy}>
+              Cancel
+            </button>
+          </div>
+          <p className={styles.importHint}>
+            The AI puts it into this template and keeps your roles, dates and
+            numbers as written. It replaces what's on the page; Undo brings that
+            back.
+          </p>
+          {importError && (
+            <div className={importError.plan ? "warn-banner" : "error-banner"} role="alert">
+              <Icon name={importError.plan ? "lock" : "alert"} />
+              <span>{importError.error}</span>
+              {importError.plan && onOpenPlans && (
+                <button type="button" className="btn-ghost" onClick={onOpenPlans}>
+                  See plans
+                </button>
+              )}
+            </div>
+          )}
+          <textarea
+            id="resume-import-input"
+            ref={pasteRef}
+            className={styles.input}
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value.slice(0, MAX_RESUME_LENGTH))}
+            placeholder="Copy everything from your resume and paste it here"
+            rows={8}
+            maxLength={MAX_RESUME_LENGTH}
+            disabled={busy}
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={handleFile}
+          />
+          <div className={styles.composerBar}>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+            >
+              <Icon name="upload" />
+              Upload PDF
+            </button>
+            {busy ? (
+              <button type="button" className={styles.stopBtn} onClick={onStop}>
+                <Icon name="stop" />
+                Stop
+              </button>
+            ) : (
+              <button type="submit" className="btn-primary" disabled={!pasted.trim()}>
+                <Icon name="sparkles" />
+                Import
+              </button>
+            )}
+          </div>
+        </form>
+      ) : (
       <form className={styles.composer} onSubmit={submit}>
         <label className="sr-only" htmlFor="resume-chat-input">
           Message the resume assistant
@@ -165,6 +300,12 @@ export default function ResumeChatPanel({
 
         <div className={styles.composerBar}>
           <span className={styles.hint}>
+            {onImport && !busy && (
+              <button type="button" className={styles.importLink} onClick={openImport}>
+                <Icon name="fileText" />
+                Import resume
+              </button>
+            )}
             {busy
               ? "Editing is locked while the assistant writes."
               : allowance
@@ -185,6 +326,7 @@ export default function ResumeChatPanel({
           )}
         </div>
       </form>
+      )}
     </div>
   );
 }
