@@ -19,7 +19,7 @@ const link = (text, href) => ({ text, href });
 
 function contactLines(b) {
   const lines = [`Email: ${b.contactEmail}`];
-  lines.push(`Mail: ${b.mailingAddress.trim() || "[mailing address]"}`);
+  if (b.mailingAddress.trim()) lines.push(`Mail: ${b.mailingAddress.trim()}`);
   if (b.phone.trim()) lines.push(`Phone: ${b.phone.trim()}`);
   return lines;
 }

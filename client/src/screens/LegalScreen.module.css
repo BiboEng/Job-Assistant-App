@@ -27,10 +27,6 @@
 }
 
 /* Keeps the banner's text beside its icon instead of wrapping under it. */
-.bannerText {
-  flex: 1 1 24ch;
-}
-
 .head {
   display: flex;
   flex-direction: column;

@@ -16,9 +16,9 @@ export const BUSINESS = {
   // The brand the site uses.
   tradeName: "Jobuddy",
   // REQUIRED. Your full legal name — you are the seller as a sole proprietor.
-  legalName: "",
+  legalName: "Ibrahim Muamar",
   // REQUIRED. The province or territory whose law governs the Terms, e.g. "Ontario".
-  province: "",
+  province: "Ontario",
   // REQUIRED. A postal address where you accept legal mail. A mailbox service
   // is fine if you'd rather not publish your home address.
   mailingAddress: "",
@@ -27,7 +27,7 @@ export const BUSINESS = {
   // Where customers reach you — refunds, privacy requests, support.
   contactEmail: "Jobuddy34@gmail.com",
   // The date the current versions of the legal documents take effect.
-  effectiveDate: "2026-09-30",
+  effectiveDate: "2026-11-30",
 };
 
 const REQUIRED = [

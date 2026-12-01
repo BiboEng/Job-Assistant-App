@@ -56,7 +56,8 @@ seller, under your own legal name.
       phone number. Consumer-protection rules for online sales require the
       seller to be identified. Ontario's rules for internet agreements, for
       example, ask for name, address and telephone number. Until this is done,
-      the legal pages say "Draft" and the Plans page won't open checkout.
+      the Plans page won't open checkout (the legal pages no longer show a
+      draft notice, so this checklist is the only reminder).
 - [ ] **Have a lawyer review the three drafts**
       (`client/src/legal/documents.js`). Ask specifically about:
   - **Quebec.** If you'll sell to Quebec consumers: the Consumer Protection

@@ -1832,7 +1832,7 @@ cancellation and the 14-day refund before redirecting to Stripe.
 **Legal.** `/terms`, `/privacy`, `/refunds` render `legal/documents.js` —
 drafts written against what the app actually does. **Keep them true**: a new
 data flow means a Privacy Policy change. `legal/business.js` holds the
-seller's details; while a required one is empty the pages say "Draft" and
+seller's details; while a required one is empty
 `CheckoutDialog` won't start checkout. The 14-day refund promised there, in
 the dialog and on the landing page is checked by a test. Sign-in shows "By
 continuing you agree to the Terms…".
